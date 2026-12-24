@@ -1,0 +1,26 @@
+{
+  "name": "Rihlah Iman — Langkah Di Bumi, Hati Di Langit",
+  "short_name": "Rihlah Iman",
+  "description": "Aplikasi Super Muslim Lengkap: Waktu Solat JAKIM, Al-Quran, Sunnah 24 Jam, Zikir & Doa, Kompas Kiblat, dan Khazanah Islam.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#041d17",
+  "theme_color": "#064e3b",
+  "lang": "ms",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
