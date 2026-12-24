@@ -30128,11 +30128,46 @@ initQuranProStudio();
 
 
 <script id="rihlah-pwa-sw-register">
-if ('serviceWorker' in navigator && /^https?:/i.test(location.protocol)) {
-  window.addEventListener('load', function() {
-    navigator.serviceWorker.register('./sw.js').catch(function() {});
+(function() {
+  if (!('serviceWorker' in navigator) || !/^https?:/i.test(location.protocol)) return;
+  let refreshing = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (refreshing) return;
+    refreshing = true;
+    // Show subtle Bahasa Malaysia toast and auto-reload smoothly so latest version takes effect
+    const toast = document.createElement('div');
+    toast.style.cssText = 'position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:10099;background:#065f46;color:#fef3c7;border:1px solid rgba(251,191,36,0.45);padding:10px 16px;border-radius:999px;font:700 12px/1.2 "Plus Jakarta Sans",system-ui,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,0.45);white-space:nowrap;';
+    toast.textContent = '✨ Versi baharu Rihlah Iman dikemas kini...';
+    if (document.body) document.body.appendChild(toast);
+    setTimeout(function() { location.reload(); }, 900);
   });
-}
+
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg) {
+      // Check for updates on open
+      reg.update().catch(function() {});
+      // Check again every time the user returns to the app
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(function() {});
+        }
+      });
+      // Auto-check every 6 hours if left open
+      setInterval(function() { reg.update().catch(function() {}); }, 6 * 60 * 60 * 1000);
+
+      reg.addEventListener('updatefound', function() {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function() {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            nw.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+    }).catch(function() {});
+  });
+})();
 </script>
 </body>
 </html>
