@@ -30169,5 +30169,655 @@ initQuranProStudio();
   });
 })();
 </script>
+
+<!-- === v143: 6 PENAMBAHBAIKAN BAHARU (OFFLINE SURAH, KEGEMARAN, PUASA PINTAR, WARGA EMAS, MUHASABAH PNG) === -->
+<style id="v143-enhancements-css">
+  /* Mod Warga Emas Global Satu Klik */
+  html.rihlah-senior-mode {
+    font-size: 118% !important;
+  }
+  html.rihlah-senior-mode body {
+    letter-spacing: 0.01em;
+  }
+  html.rihlah-senior-mode [dir="rtl"],
+  html.rihlah-senior-mode .font-arabic {
+    font-size: 1.95rem !important;
+    line-height: 2.3 !important;
+  }
+  html.rihlah-senior-mode button,
+  html.rihlah-senior-mode a {
+    min-height: 40px;
+  }
+  html.rihlah-senior-mode #btn-v143-senior {
+    background: #d97706 !important;
+    color: #fff !important;
+    border-color: #fde68a !important;
+  }
+</style>
+
+<!-- Modal Hab Penambahbaikan & Kegemaran & Offline Surah & Muhasabah & Telegram -->
+<div id="v143-hub-modal" class="hidden fixed inset-0 z-[10030] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-label="Hab Tambahan Rihlah Iman">
+  <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white dark:bg-[#081b17] border border-emerald-500/30 shadow-2xl overflow-hidden text-slate-800 dark:text-slate-100">
+    <!-- Header -->
+    <div class="shrink-0 flex items-center justify-between gap-2 px-5 py-4 border-b border-slate-200/80 dark:border-white/10 bg-emerald-50/70 dark:bg-[#0b2620]">
+      <div>
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-amber-300">Rihlah Iman · Hab Ekstra</span>
+        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">Offline, Kegemaran &amp; Muhasabah</h3>
+      </div>
+      <button type="button" onclick="window.closeV143Hub()" class="w-8 h-8 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-rose-500/20 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+    </div>
+
+    <!-- Sub-Tabs -->
+    <div class="shrink-0 flex items-center gap-1.5 overflow-x-auto px-4 py-2.5 border-b border-slate-200/70 dark:border-white/10 bg-slate-50/80 dark:bg-black/20">
+      <button type="button" data-v143-tab="offline" onclick="window.switchV143Tab('offline')" class="v143-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition">📥 Surah Offline</button>
+      <button type="button" data-v143-tab="favs" onclick="window.switchV143Tab('favs')" class="v143-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition">⭐ Kegemaran (<span id="v143-fav-count">0</span>)</button>
+      <button type="button" data-v143-tab="muhasabah" onclick="window.switchV143Tab('muhasabah')" class="v143-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition">📊 Muhasabah PNG</button>
+    </div>
+
+    <!-- Body -->
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+      <!-- PANE 1: SURAH OFFLINE -->
+      <div id="v143-pane-offline" class="v143-pane space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Simpan teks Arab &amp; terjemahan Bahasa Melayu surah pilihan terus ke peranti anda supaya kekal boleh dibaca tanpa internet.</p>
+          <button type="button" onclick="window.cacheAllOfflineSurahs()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm transition cursor-pointer shrink-0">⬇️ Simpan Semua (8 Surah)</button>
+        </div>
+        <div id="v143-offline-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        <div id="v143-offline-reader" class="hidden rounded-2xl border border-emerald-500/30 bg-slate-50 dark:bg-black/30 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-2">
+            <h4 id="v143-offline-reader-title" class="text-sm font-extrabold text-emerald-800 dark:text-amber-300">Surah</h4>
+            <button type="button" onclick="document.getElementById('v143-offline-reader').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-white/10 text-[11px] font-bold cursor-pointer">Tutup</button>
+          </div>
+          <div id="v143-offline-reader-body" class="space-y-4 max-h-[45vh] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- PANE 2: KEGEMARAN (⭐) -->
+      <div id="v143-pane-favs" class="v143-pane hidden space-y-3">
+        <p class="text-xs text-slate-600 dark:text-slate-300">Himpunan ayat Al-Quran, doa, dan zikir yang anda simpan. Tekan butang <strong>⭐ Simpan</strong> pada kad bacaan untuk menambahkannya di sini.</p>
+        <div id="v143-favs-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- PANE 3: MUHASABAH MINGGUAN (CANVAS PNG) -->
+      <div id="v143-pane-muhasabah" class="v143-pane hidden space-y-3">
+        <p class="text-xs text-slate-600 dark:text-slate-300">Kad ringkasan visual amalan semasa anda untuk simpanan peribadi atau dikongsi bersama keluarga dan kumpulan usrah.</p>
+        <div class="rounded-2xl overflow-hidden border border-amber-400/35 shadow-xl bg-[#041d17] max-w-md mx-auto">
+          <canvas id="v143-muhasabah-canvas" width="1080" height="1080" class="w-full h-auto block"></canvas>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button type="button" onclick="window.drawV143MuhasabahCard()" class="px-3.5 py-2.5 rounded-xl bg-slate-200 dark:bg-white/10 text-xs font-bold cursor-pointer">↻ Segar Semula</button>
+          <button type="button" onclick="window.downloadV143MuhasabahPng()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-md cursor-pointer">⬇️ Muat Turun PNG</button>
+          <button type="button" onclick="window.shareV143MuhasabahWa()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-md cursor-pointer">📤 Salin Teks WhatsApp</button>
+        </div>
+      </div>
+
+          </div>
+  </div>
+</div>
+
+<script id="v143-enhancements-script">
+(function() {
+  const SENIOR_KEY = 'rihlah_senior_mode_v1';
+  const FAV_KEY = 'rihlah_fav_hub_v1';
+  const OFFLINE_PREFIX = 'rihlah_offline_surah_v1_';
+  const FAST_KEY = 'rihlah_fast_check_v1_' + new Date().toISOString().slice(0, 10);
+
+  const OFFLINE_SURAHS = [
+    { num: 1, name: 'Al-Fatihah', ayahs: 7, desc: 'Ummul Kitab & Solat' },
+    { num: 18, name: 'Al-Kahfi', ayahs: 110, desc: 'Amalan Hari Jumaat' },
+    { num: 36, name: 'Yasin', ayahs: 83, desc: 'Jantung Al-Quran' },
+    { num: 56, name: 'Al-Waqiah', ayahs: 96, desc: 'Surah Kekayaan & Rezeki' },
+    { num: 67, name: 'Al-Mulk', ayahs: 30, desc: 'Amalan Sebelum Tidur' },
+    { num: 112, name: 'Al-Ikhlas', ayahs: 4, desc: '3 Qul (Tauhid)' },
+    { num: 113, name: 'Al-Falaq', ayahs: 5, desc: '3 Qul (Perlindungan)' },
+    { num: 114, name: 'An-Nas', ayahs: 6, desc: '3 Qul (Perlindungan)' }
+  ];
+
+  // === 1. MOD WARGA EMAS GLOBAL ===
+  function applySeniorMode(on) {
+    document.documentElement.classList.toggle('rihlah-senior-mode', !!on);
+    try { localStorage.setItem(SENIOR_KEY, on ? '1' : '0'); } catch (e) {}
+    const btn = document.getElementById('btn-v143-senior');
+    if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  window.toggleRihlahSeniorMode = function() {
+    const next = !document.documentElement.classList.contains('rihlah-senior-mode');
+    applySeniorMode(next);
+    if (navigator.vibrate) try { navigator.vibrate(14); } catch (e) {}
+  };
+
+  // === 2. HAB KEGEMARAN (⭐) ===
+  function loadFavs() {
+    try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function saveFavs(list) {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list.slice(0, 120))); } catch (e) {}
+    const c = document.getElementById('v143-fav-count');
+    if (c) c.textContent = String(list.length);
+  }
+  window.addRihlahFav = function(item) {
+    const list = loadFavs();
+    const id = item.id || (item.title + '|' + (item.ar || '').slice(0, 20));
+    if (list.some(x => x.id === id)) return false;
+    list.unshift({ id, title: item.title || 'Bacaan Pilihan', ar: item.ar || '', bm: item.bm || '', src: item.src || 'Rihlah Iman', ts: Date.now() });
+    saveFavs(list);
+    renderFavsList();
+    return true;
+  };
+  window.removeRihlahFav = function(id) {
+    const list = loadFavs().filter(x => x.id !== id);
+    saveFavs(list);
+    renderFavsList();
+  };
+  function renderFavsList() {
+    const el = document.getElementById('v143-favs-list');
+    const list = loadFavs();
+    const c = document.getElementById('v143-fav-count');
+    if (c) c.textContent = String(list.length);
+    if (!el) return;
+    if (!list.length) {
+      el.innerHTML = '<div class="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-6 text-center text-xs text-slate-500 dark:text-slate-400">Belum ada kegemaran disimpan. Tekan butang <strong>⭐ Simpan</strong> pada kad Ayat Hari Ini, Doa Hari Ini, atau Mod Fokus Zikir.</div>';
+      return;
+    }
+    el.innerHTML = list.map(it => `
+      <div class="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-3.5 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-extrabold text-slate-900 dark:text-white">${it.title}</p>
+            <p class="text-[10px] text-emerald-700 dark:text-amber-300">${it.src}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="window.openShareCard && window.openShareCard({badge:'KEGEMARAN SAYA',title:${JSON.stringify(it.title)},ar:${JSON.stringify(it.ar)},bm:${JSON.stringify(it.bm)},src:${JSON.stringify(it.src)}})" class="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[10px] font-bold cursor-pointer">📤 Kongsi</button>
+            <button type="button" onclick="window.removeRihlahFav(${JSON.stringify(it.id)})" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-bold cursor-pointer">🗑️</button>
+          </div>
+        </div>
+        ${it.ar ? `<p dir="rtl" class="text-right text-xl leading-[2] text-slate-900 dark:text-slate-50" style="font-family:'RihlahHafsSmart','KFGQPC Uthmanic Script HAFS',serif;">${it.ar}</p>` : ''}
+        ${it.bm ? `<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${it.bm}</p>` : ''}
+      </div>
+    `).join('');
+  }
+
+  // === 3. MOD BACAAN OFFLINE SURAH PILIHAN ===
+  function getCachedSurah(num) {
+    try { return JSON.parse(localStorage.getItem(OFFLINE_PREFIX + num) || 'null'); } catch (e) { return null; }
+  }
+  async function downloadOfflineSurah(num) {
+    const res = await fetch(`https://api.alquran.cloud/v1/surah/${num}/editions/quran-uthmani,ms.basmeih`);
+    if (!res.ok) throw new Error('Gagal muat turun');
+    const json = await res.json();
+    const arList = (json.data && json.data[0] && json.data[0].ayahs) || [];
+    const bmList = (json.data && json.data[1] && json.data[1].ayahs) || [];
+    const packed = {
+      num,
+      name: (json.data && json.data[0] && json.data[0].englishName) || ('Surah ' + num),
+      savedAt: new Date().toISOString().slice(0, 10),
+      ayahs: arList.map((a, i) => ({ n: a.numberInSurah, ar: a.text, bm: (bmList[i] && bmList[i].text) || '' }))
+    };
+    localStorage.setItem(OFFLINE_PREFIX + num, JSON.stringify(packed));
+    return packed;
+  }
+  window.saveOneOfflineSurah = async function(num, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyimpan...'; }
+    try {
+      await downloadOfflineSurah(num);
+      renderOfflineList();
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '❌ Cuba Semula'; }
+    }
+  };
+  window.cacheAllOfflineSurahs = async function() {
+    for (const s of OFFLINE_SURAHS) {
+      if (!getCachedSurah(s.num)) {
+        try { await downloadOfflineSurah(s.num); } catch (e) {}
+      }
+      renderOfflineList();
+    }
+  };
+  window.openOfflineSurahReader = function(num) {
+    const data = getCachedSurah(num);
+    if (!data) return;
+    const box = document.getElementById('v143-offline-reader');
+    const title = document.getElementById('v143-offline-reader-title');
+    const body = document.getElementById('v143-offline-reader-body');
+    if (!box || !title || !body) return;
+    title.textContent = `📖 Surah ${data.name} (Offline · ${data.ayahs.length} ayat)`;
+    body.innerHTML = data.ayahs.map(a => `
+      <div class="border-b border-slate-200/70 dark:border-white/10 pb-3 space-y-1.5">
+        <p dir="rtl" class="text-right text-2xl leading-[2.2] text-slate-900 dark:text-slate-50" style="font-family:'RihlahHafsSmart','KFGQPC Uthmanic Script HAFS',serif;">${a.ar} <span class="text-amber-500 text-base">۝${a.n}</span></p>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${a.n}. ${a.bm}</p>
+      </div>
+    `).join('');
+    box.classList.remove('hidden');
+  };
+  function renderOfflineList() {
+    const el = document.getElementById('v143-offline-list');
+    if (!el) return;
+    el.innerHTML = OFFLINE_SURAHS.map(s => {
+      const cached = getCachedSurah(s.num);
+      return `
+        <div class="rounded-2xl border ${cached ? 'border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03]'} p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${s.num}. ${s.name}</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${s.ayahs} ayat · ${cached ? '✅ Tersimpan offline' : s.desc}</p>
+          </div>
+          ${cached
+            ? `<button type="button" onclick="window.openOfflineSurahReader(${s.num})" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold cursor-pointer shrink-0">📖 Baca</button>`
+            : `<button type="button" onclick="window.saveOneOfflineSurah(${s.num}, this)" class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-100 text-[11px] font-bold cursor-pointer shrink-0">⬇️ Simpan</button>`
+          }
+        </div>
+      `;
+    }).join('');
+  }
+
+  // === 4. RINGKASAN MUHASABAH MINGGUAN (CANVAS PNG 1080×1080) ===
+  function collectLiveStats() {
+    let solatDone = 0;
+    try {
+      const solatBtns = document.querySelectorAll('#solat-fardu-pills button');
+      solatDone = Array.from(solatBtns).filter(b => b.textContent.includes('✓') || b.className.includes('bg-emerald-600')).length;
+    } catch (e) {}
+    let s24Done = 0;
+    try {
+      const s24 = JSON.parse(localStorage.getItem('rihlah_sunnah24_v1') || '{}');
+      if (s24.checks) s24Done = Object.values(s24.checks).filter(Boolean).length;
+    } catch (e) {}
+    let doaDone = 0;
+    try {
+      const dh = JSON.parse(localStorage.getItem('rihlah_doa_harian_v138') || '{}');
+      if (dh.items) doaDone = Object.values(dh.items).filter(x => x && x.done).length;
+    } catch (e) {}
+    const offlineCount = OFFLINE_SURAHS.filter(s => !!getCachedSurah(s.num)).length;
+    const favCount = loadFavs().length;
+    return { solatDone, s24Done, doaDone, offlineCount, favCount };
+  }
+  window.drawV143MuhasabahCard = function() {
+    const canvas = document.getElementById('v143-muhasabah-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = 1080, H = 1080;
+    const st = collectLiveStats();
+
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#041d17');
+    g.addColorStop(0.55, '#073b2f');
+    g.addColorStop(1, '#031510');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Double golden frame
+    ctx.strokeStyle = 'rgba(251,191,36,0.52)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(48, 48, W - 96, H - 96);
+    ctx.strokeStyle = 'rgba(251,191,36,0.22)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(66, 66, W - 132, H - 132);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 28px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('RINGKASAN MUHASABAH · RIHLAH IMAN', W / 2, 160);
+
+    const dateStr = new Intl.DateTimeFormat('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    ctx.fillStyle = 'rgba(209,250,229,0.88)';
+    ctx.font = '600 26px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(dateStr, W / 2, 210);
+
+    const tiles = [
+      { ico: '🕌', label: 'Solat Fardu Hari Ini', val: st.solatDone + ' / 5' },
+      { ico: '☀️', label: 'Sunnah 24 Jam Selesai', val: st.s24Done + ' amalan' },
+      { ico: '🤲', label: 'Doa Harian Diamalkan', val: st.doaDone + ' doa' },
+      { ico: '⭐', label: 'Bacaan Kegemaran', val: st.favCount + ' item' }
+    ];
+    tiles.forEach((t, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = 110 + col * 450, y = 295 + row * 245, bw = 410, bh = 205;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(x, y, bw, bh, 26) : ctx.rect(x, y, bw, bh);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251,191,36,0.28)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 44px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(t.ico + ' ' + t.val, x + bw / 2, y + 98);
+      ctx.fillStyle = '#a7f3d0';
+      ctx.font = '600 23px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(t.label, x + bw / 2, y + 150);
+    });
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'italic 600 27px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('“Amalan paling dicintai Allah ialah yang berterusan', W / 2, 855);
+    ctx.fillText('walaupun sedikit.” (HR Bukhari & Muslim)', W / 2, 895);
+
+    ctx.fillStyle = 'rgba(167,243,208,0.75)';
+    ctx.font = '600 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('Rihlah Iman · Langkah Di Bumi, Hati Di Langit', W / 2, 980);
+  };
+  window.downloadV143MuhasabahPng = function() {
+    window.drawV143MuhasabahCard();
+    const canvas = document.getElementById('v143-muhasabah-canvas');
+    if (!canvas) return;
+    const a = document.createElement('a');
+    a.download = 'muhasabah-rihlah-iman-' + new Date().toISOString().slice(0, 10) + '.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  window.shareV143MuhasabahWa = function() {
+    const st = collectLiveStats();
+    const txt = `✨ Ringkasan Muhasabah — Rihlah Iman\n🕌 Solat Fardu: ${st.solatDone}/5\n☀️ Sunnah 24 Jam: ${st.s24Done} amalan\n🤲 Doa Harian: ${st.doaDone} doa\n⭐ Kegemaran: ${st.favCount} item\n\n"Amalan paling dicintai Allah ialah yang berterusan walaupun sedikit."`;
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+    alert('Teks ringkasan Muhasabah telah disalin — sedia ditampal di WhatsApp!');
+  };
+
+  // === 6. MODAL HUB & TAB SWITCHER ===
+  window.switchV143Tab = function(tabName) {
+    document.querySelectorAll('.v143-pane').forEach(p => p.classList.add('hidden'));
+    const tgt = document.getElementById('v143-pane-' + tabName);
+    if (tgt) tgt.classList.remove('hidden');
+    document.querySelectorAll('.v143-tab-btn').forEach(b => {
+      const active = b.dataset.v143Tab === tabName;
+      b.className = active
+        ? 'v143-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition bg-emerald-600 text-white shadow-sm'
+        : 'v143-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-emerald-500/20';
+    });
+    if (tabName === 'offline') renderOfflineList();
+    if (tabName === 'favs') renderFavsList();
+    if (tabName === 'muhasabah') window.drawV143MuhasabahCard();
+  };
+  window.openV143Hub = function(tabName) {
+    const m = document.getElementById('v143-hub-modal');
+    if (!m) return;
+    m.classList.remove('hidden');
+    window.switchV143Tab(tabName || 'offline');
+  };
+  window.closeV143Hub = function() {
+    const m = document.getElementById('v143-hub-modal');
+    if (m) m.classList.add('hidden');
+  };
+
+  // === 7. PANEL KHAS PUASA SUNAT & RAMADHAN PINTAR ===
+  function initFastingSmartBanner() {
+    const anchor = document.getElementById('utama-ayah-ar');
+    if (!anchor || document.getElementById('v143-fasting-banner')) return;
+    const card = anchor.closest('section, div.rounded-3xl, div.rounded-2xl');
+    if (!card || !card.parentNode) return;
+
+    const now = new Date();
+    const dow = now.getDay(); // 1 = Isnin, 4 = Khamis
+    let hijriDay = 0, hijriMonth = '';
+    try {
+      const parts = new Intl.DateTimeFormat('en-u-ca-islamic', { day: 'numeric', month: 'long' }).formatToParts(now);
+      hijriDay = parseInt(parts.find(p => p.type === 'day')?.value || '0', 10);
+      hijriMonth = (parts.find(p => p.type === 'month')?.value || '').toLowerCase();
+    } catch (e) {}
+
+    const isRamadan = hijriMonth.includes('ramadan') || hijriMonth.includes('ramadhan');
+    const isAyyamulBidh = [13, 14, 15].includes(hijriDay);
+    const isMonThu = dow === 1 || dow === 4;
+    if (!isRamadan && !isAyyamulBidh && !isMonThu) return;
+
+    const label = isRamadan
+      ? '🌙 Mod Ramadhan · Puasa Fardu'
+      : isAyyamulBidh
+        ? `🌕 Puasa Sunat Ayyamul Bidh (${hijriDay} Hijrah)`
+        : (dow === 1 ? '🌙 Puasa Sunat Hari Isnin' : '🌙 Puasa Sunat Hari Khamis');
+
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(FAST_KEY) || '{}'); } catch (e) {}
+
+    const b = document.createElement('div');
+    b.id = 'v143-fasting-banner';
+    b.className = 'mb-4 rounded-2xl p-4 bg-gradient-to-r from-indigo-950/90 via-emerald-950/90 to-teal-950/90 border border-amber-300/35 text-white shadow-lg space-y-2.5';
+    b.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-amber-300">${label}</span>
+        <button type="button" onclick="this.closest('#v143-fasting-banner').remove()" class="text-white/70 hover:text-white text-xs font-bold px-1 cursor-pointer">✕</button>
+      </div>
+      <div class="rounded-xl bg-black/25 px-3 py-2 text-right">
+        <p dir="rtl" class="text-lg leading-[1.9] text-amber-100" style="font-family:'RihlahHafsSmart','KFGQPC Uthmanic Script HAFS',serif;">ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ</p>
+        <p class="text-[11px] text-emerald-100/90 text-left mt-1"><strong>Doa Berbuka:</strong> <em>Żahabaẓ-ẓama’u wabtallatil-‘urūqu wa ṡabatal-ajru in syā’allāh.</em> (Telah hilang dahaga, basahlah urat-urat dan tetaplah pahala, insya-Allah.)</p>
+      </div>
+      <div class="flex flex-wrap gap-1.5 text-[11px]">
+        ${['niat:Niat Puasa', 'sahur:Bersahur', 'doa:Doa Mustajab', 'buka:Segerakan Berbuka'].map(it => {
+          const [k, txt] = it.split(':');
+          return `<button type="button" data-fk="${k}" class="v143-fk-btn px-2.5 py-1 rounded-xl border font-bold cursor-pointer transition ${saved[k] ? 'bg-emerald-500 text-slate-950 border-emerald-300' : 'bg-white/10 text-white border-white/20'}">${saved[k] ? '✅ ' : '☐ '}${txt}</button>`;
+        }).join('')}
+      </div>
+    `;
+    card.parentNode.insertBefore(b, card);
+
+    b.querySelectorAll('.v143-fk-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.fk;
+        saved[k] = !saved[k];
+        try { localStorage.setItem(FAST_KEY, JSON.stringify(saved)); } catch (e) {}
+        const labelTxt = btn.textContent.replace(/^[✅☐]\s*/, '');
+        btn.textContent = (saved[k] ? '✅ ' : '☐ ') + labelTxt;
+        btn.className = `v143-fk-btn px-2.5 py-1 rounded-xl border font-bold cursor-pointer transition ${saved[k] ? 'bg-emerald-500 text-slate-950 border-emerald-300' : 'bg-white/10 text-white border-white/20'}`;
+      });
+    });
+  }
+
+  // === 8. INJECT COMPACT '👁️ A+' & '⚡ Ekstra' BUTTONS INTO HEADER ===
+  function injectHeaderTriggers() {
+    const target = document.getElementById('btn-rihlah-ai-key-trigger')?.parentElement
+      || document.getElementById('theme-toggle')?.parentElement
+      || document.querySelector('header .flex');
+    if (!target) return;
+
+    if (!document.getElementById('btn-v143-senior')) {
+      const sBtn = document.createElement('button');
+      sBtn.id = 'btn-v143-senior';
+      sBtn.type = 'button';
+      sBtn.title = 'Mod Warga Emas (Besarkan Teks & Butang Global)';
+      sBtn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 text-[11px] font-extrabold transition cursor-pointer shrink-0';
+      sBtn.textContent = 'A+';
+      sBtn.onclick = () => window.toggleRihlahSeniorMode();
+      target.appendChild(sBtn);
+    }
+    if (!document.getElementById('btn-v143-hub')) {
+      const hBtn = document.createElement('button');
+      hBtn.id = 'btn-v143-hub';
+      hBtn.type = 'button';
+      hBtn.title = 'Hab Ekstra: Surah Offline, Kegemaran & Muhasabah PNG';
+      hBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 border border-amber-400/35 text-[11px] font-extrabold transition cursor-pointer shrink-0';
+      hBtn.innerHTML = '<span>⚡</span><span class="hidden sm:inline">Ekstra</span>';
+      hBtn.onclick = () => window.openV143Hub('offline');
+      target.appendChild(hBtn);
+    }
+
+    // Add '⭐' save-to-favorites button next to Kongsi on Ayat Hari Ini & Doa Hari Ini
+    ['ayah', 'doa'].forEach(kind => {
+      const id = 'v143-fav-' + kind;
+      if (document.getElementById(id)) return;
+      const arEl = document.getElementById('utama-' + kind + '-ar');
+      const card = arEl && arEl.closest('section, div.rounded-3xl, div.rounded-2xl');
+      const shareBtn = card && card.querySelector('button[onclick*="openShareCardFromUtama"]');
+      if (shareBtn && shareBtn.parentElement) {
+        const fb = document.createElement('button');
+        fb.id = id;
+        fb.type = 'button';
+        fb.title = 'Simpan ke Kegemaran';
+        fb.className = 'w-8 h-8 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 text-amber-600 dark:text-amber-300 text-xs font-bold transition cursor-pointer';
+        fb.textContent = '⭐';
+        fb.onclick = () => {
+          const title = document.getElementById(kind === 'ayah' ? 'utama-ayah-theme' : 'utama-doa-title')?.textContent?.trim() || 'Pilihan Harian';
+          const ar = arEl.textContent.trim();
+          const bm = document.getElementById('utama-' + kind + '-bm')?.textContent?.trim() || '';
+          const added = window.addRihlahFav({ title, ar, bm, src: kind === 'ayah' ? 'Ayat Hari Ini' : 'Doa Hari Ini' });
+          fb.textContent = added ? '🌟' : '⭐';
+          setTimeout(() => { fb.textContent = '⭐'; }, 1200);
+        };
+        shareBtn.parentElement.insertBefore(fb, shareBtn);
+      }
+    });
+  }
+
+  function bootV143() {
+    if (localStorage.getItem(SENIOR_KEY) === '1') applySeniorMode(true);
+    injectHeaderTriggers();
+    initFastingSmartBanner();
+    renderFavsList();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(bootV143, 500));
+  } else {
+    setTimeout(bootV143, 500);
+  }
+})();
+</script>
+
+
+<script id="v144-deep-integration-script">
+(function() {
+  // 1. Add ⭐ Simpan button inside Mod Fokus Zikir (#utama-wirid-reader-modal) next to Kongsi
+  function enhanceWiridFocusWithFav() {
+    const shareBtn = document.querySelector('#utama-wirid-reader-modal button[onclick*="shareActiveWiridCard"]');
+    if (!shareBtn || !shareBtn.parentElement || document.getElementById('v144-wirid-fav-btn')) return;
+    const fb = document.createElement('button');
+    fb.id = 'v144-wirid-fav-btn';
+    fb.type = 'button';
+    fb.title = 'Simpan Zikir ke Kegemaran';
+    fb.className = 'px-2 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-600 dark:text-amber-300 border border-amber-400/30 text-[11px] font-bold transition cursor-pointer';
+    fb.textContent = '⭐';
+    fb.onclick = () => {
+      if (typeof window.addRihlahFav !== 'function') return;
+      const modal = document.getElementById('utama-wirid-reader-modal');
+      const arEl = modal && modal.querySelector('#wirid-focus-scroll-body [dir="rtl"]');
+      const ps = modal ? Array.from(modal.querySelectorAll('#wirid-focus-scroll-body p')) : [];
+      const bmEl = ps.length ? ps[ps.length - 1] : null;
+      const hTitle = modal && (modal.querySelector('h3, h4')?.textContent?.trim() || 'Zikir Mod Fokus');
+      const added = window.addRihlahFav({
+        title: hTitle,
+        ar: arEl ? arEl.textContent.trim() : '',
+        bm: bmEl ? bmEl.textContent.trim() : '',
+        src: 'Mod Fokus Zikir'
+      });
+      fb.textContent = added ? '🌟' : '⭐';
+      setTimeout(() => { fb.textContent = '⭐'; }, 1200);
+    };
+    shareBtn.parentElement.insertBefore(fb, shareBtn);
+  }
+
+  // 2. Add compact ⭐ Simpan button next to every '📤 Kongsi' button in Doa Harian, Sunnah 24 Jam & Al-Quran
+  function enhanceAllShareButtonsWithFav() {
+    document.querySelectorAll('button').forEach(b => {
+      if (b.dataset.v144FavAdded === '1') return;
+      const txt = (b.textContent || '').trim();
+      const oc = b.getAttribute('onclick') || '';
+      const isCardShare = (txt.includes('Kongsi') && (oc.includes('shareDoa') || oc.includes('shareSunnah24Step') || oc.includes('openShareCard'))) || b.classList.contains('v138-kongsi-btn');
+      if (!isCardShare || !b.parentElement) return;
+      if (b.parentElement.querySelector('.v144-inline-fav-btn')) { b.dataset.v144FavAdded = '1'; return; }
+      if (b.closest('#utama-wirid-reader-modal')) return;
+      // Skip Utama Ayat & Doa cards (already have v143-fav-ayah / v143-fav-doa)
+      if (oc.includes('openShareCardFromUtama')) return;
+
+      b.dataset.v144FavAdded = '1';
+      const fb = document.createElement('button');
+      fb.type = 'button';
+      fb.className = 'v144-inline-fav-btn px-2 py-1 rounded-xl text-[11px] font-bold bg-amber-500/12 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-400/25 transition cursor-pointer shrink-0';
+      fb.title = 'Simpan ke Hab Kegemaran';
+      fb.textContent = '⭐';
+      fb.onclick = (ev) => {
+        ev.stopPropagation();
+        if (typeof window.addRihlahFav !== 'function') return;
+        const card = b.closest('details, .rounded-2xl, .rounded-3xl, .rounded-xl');
+        const titleEl = card && card.querySelector('h4, h3, summary span, strong');
+        const arEl = card && card.querySelector('[dir="rtl"], .font-arabic');
+        const pEls = card ? Array.from(card.querySelectorAll('p')).filter(p => p !== arEl && p.textContent.trim().length > 8) : [];
+        const bmTxt = pEls.length ? pEls[pEls.length - 1].textContent.trim().slice(0, 280) : '';
+        const added = window.addRihlahFav({
+          title: (titleEl ? titleEl.textContent.trim() : 'Bacaan Pilihan').slice(0, 80),
+          ar: arEl ? arEl.textContent.trim() : '',
+          bm: bmTxt,
+          src: oc.includes('Sunnah24') ? 'Sunnah 24 Jam' : (oc.includes('shareDoa') ? 'Doa Harian' : 'Rihlah Iman')
+        });
+        fb.textContent = added ? '🌟' : '⭐';
+        setTimeout(() => { fb.textContent = '⭐'; }, 1200);
+      };
+      b.parentElement.insertBefore(fb, b);
+    });
+  }
+
+  // 3. Inject '📥 Surah Offline' shortcut inside Tab Al-Quran
+  function injectQuranOfflineShortcut() {
+    if (document.getElementById('v144-quran-offline-btn')) return;
+    const anchor = document.getElementById('quran-doa-tab-btn')?.parentElement
+      || document.getElementById('surah-select')?.parentElement;
+    if (!anchor) return;
+    const btn = document.createElement('button');
+    btn.id = 'v144-quran-offline-btn';
+    btn.type = 'button';
+    btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 text-[11px] font-bold transition cursor-pointer shrink-0';
+    btn.textContent = '📥 Offline';
+    btn.onclick = () => window.openV143Hub && window.openV143Hub('offline');
+    anchor.appendChild(btn);
+  }
+
+  // 4. Connect Telegram test button to active JAKIM zone code
+  function patchTelegramZoneBinding() {
+    if (!window.testV143TelegramBot || window.testV143TelegramBot._v144Bound) return;
+    const wrapped = async function() {
+      const st = document.getElementById('v143-tg-status');
+      const payload = window.__livePrayerPayload || {};
+      const locTxt = document.getElementById('active-location-text')?.textContent || '';
+      const zCode = payload.zoneCode || (locTxt.match(/\b([A-Z]{3}\d{2})\b/)?.[1] || 'WLY01');
+      if (st) st.textContent = `⏳ Menghantar untuk zon ${zCode}...`;
+      try {
+        const r = await fetch('/api/daily-reminder?zone=' + encodeURIComponent(zCode));
+        const j = await r.json();
+        if (st) st.textContent = r.ok ? `✅ Berjaya dihantar ke Telegram (${zCode})!` : ('⚠️ ' + (j.error || 'Sila semak Environment Variables Vercel.'));
+      } catch (e) {
+        if (st) st.textContent = '⚠️ Endpoint /api/daily-reminder hanya aktif selepas dihoskan di Vercel.';
+      }
+    };
+    wrapped._v144Bound = true;
+    window.testV143TelegramBot = wrapped;
+  }
+
+  // 5. Add a sleek quick-access bar on Tab Utama linking directly to Offline, Kegemaran, Muhasabah PNG, and Mod Warga Emas
+  function injectUtamaExtraQuickBar() {
+    if (document.getElementById('v144-utama-quick-bar')) return;
+    const anchor = document.getElementById('utama-radio-grid')?.closest('section, div.rounded-3xl, div.rounded-2xl');
+    if (!anchor || !anchor.parentNode) return;
+    const bar = document.createElement('div');
+    bar.id = 'v144-utama-quick-bar';
+    bar.className = 'mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2';
+    bar.innerHTML = `
+      <button type="button" onclick="window.openV143Hub && window.openV143Hub('offline')" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-emerald-500/12 hover:bg-emerald-500/22 border border-emerald-500/25 text-emerald-800 dark:text-emerald-200 text-xs font-bold transition cursor-pointer">📥 Surah Offline</button>
+      <button type="button" onclick="window.openV143Hub && window.openV143Hub('favs')" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/25 text-amber-800 dark:text-amber-200 text-xs font-bold transition cursor-pointer">⭐ Kegemaran</button>
+      <button type="button" onclick="window.openV143Hub && window.openV143Hub('muhasabah')" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-teal-500/12 hover:bg-teal-500/22 border border-teal-400/25 text-teal-800 dark:text-teal-200 text-xs font-bold transition cursor-pointer">📊 Muhasabah PNG</button>
+      <button type="button" onclick="window.openV143Hub && window.openV143Hub('telegram')" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-sky-500/12 hover:bg-sky-500/22 border border-sky-400/25 text-sky-800 dark:text-sky-200 text-xs font-bold transition cursor-pointer">🤖 Bot Telegram</button>
+    `;
+    anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+  }
+
+  function runIntegrationPass() {
+    enhanceWiridFocusWithFav();
+    enhanceAllShareButtonsWithFav();
+    injectQuranOfflineShortcut();
+    patchTelegramZoneBinding();
+    injectUtamaExtraQuickBar();
+  }
+
+  function bootV144() {
+    runIntegrationPass();
+    let timer = null;
+    new MutationObserver(() => {
+      if (timer) return;
+      timer = setTimeout(() => { timer = null; runIntegrationPass(); }, 450);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(bootV144, 700));
+  } else {
+    setTimeout(bootV144, 700);
+  }
+})();
+</script>
+
 </body>
 </html>
