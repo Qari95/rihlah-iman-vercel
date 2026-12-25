@@ -2144,7 +2144,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
                         <div class="flex items-baseline gap-2.5">
                             <span class="w-2 h-2 rounded-full bg-amber-300 self-center shadow-[0_0_8px_rgba(252,211,77,0.8)]"></span>
-                            <span id="utama-next-label" class="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-emerald-100">SUBUH</span>
+                            <span id="utama-next-label" class="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-emerald-100">MEMUAT</span>
                             <span id="utama-next-time" class="text-3xl sm:text-4xl font-black tracking-tight text-white tabular-nums leading-none">5:54</span>
                         </div>
                         <span id="utama-next-countdown" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/14 border border-white/15 text-xs font-bold text-white tabular-nums">
@@ -2154,11 +2154,11 @@
                         <div id="utama-masjid-countdown" aria-live="polite">
                             <p id="utama-masjid-cd-label" class="v90-mc-caption">BAKI KE SUBUH</p>
                             <div class="v90-mc-boxes">
-                                <div class="v90-mc-unit"><span id="utama-mc-h" class="v90-mc-num">00</span><span class="v90-mc-lbl">JAM</span></div>
+                                <div class="v90-mc-unit"><span id="utama-mc-h" class="v90-mc-num">--</span><span class="v90-mc-lbl">JAM</span></div>
                                 <span class="v90-mc-sep" aria-hidden="true">:</span>
-                                <div class="v90-mc-unit"><span id="utama-mc-m" class="v90-mc-num">00</span><span class="v90-mc-lbl">MINIT</span></div>
+                                <div class="v90-mc-unit"><span id="utama-mc-m" class="v90-mc-num">--</span><span class="v90-mc-lbl">MINIT</span></div>
                                 <span class="v90-mc-sep" aria-hidden="true">:</span>
-                                <div class="v90-mc-unit"><span id="utama-mc-s" class="v90-mc-num">00</span><span class="v90-mc-lbl">SAAT</span></div>
+                                <div class="v90-mc-unit"><span id="utama-mc-s" class="v90-mc-num">--</span><span class="v90-mc-lbl">SAAT</span></div>
                             </div>
                         </div>
                     </div>
@@ -15637,10 +15637,15 @@ initQuranProStudio();
     }
 
     function openAzanModal(prayerKey, prayerLabel, isTest = false) {
-      ensureAzanSceneBg(); if (window.RihlahMasjidBackdrop) window.RihlahMasjidBackdrop.applyToAzan(prayerKey);
+      const normKey = ["subuh", "zohor", "asar", "maghrib", "isyak"].includes(String(prayerKey || "").toLowerCase())
+        ? String(prayerKey).toLowerCase()
+        : "asar";
+      // Pengawal keselamatan: jika bukan mod ujian, pastikan jam peranti benar-benar sepadan dengan waktu solat tersebut
+      if (!isTest && window.__rihlahAzanClockGuard && !window.__rihlahAzanClockGuard.isPrayerTimeNow(normKey, new Date())) {
+        return false;
+      }
+      ensureAzanSceneBg(); if (window.RihlahMasjidBackdrop) window.RihlahMasjidBackdrop.applyToAzan(normKey);
       pauseAppBgmForAzan();
-
-      const normKey = ["subuh", "zohor", "asar", "maghrib", "isyak"].includes(prayerKey) ? prayerKey : "asar";
       const cleanLabel = (prayerLabel || normKey).replace(/\s*\(Ujian\)\s*/i, "").trim();
 
       state.azan.currentPrayerKey = normKey;
@@ -15788,7 +15793,8 @@ initQuranProStudio();
     }
 
     function playAzanAudio(prayerKey, prayerLabel, isTest = false) {
-      openAzanModal(prayerKey, prayerLabel, isTest);
+      const opened = openAzanModal(prayerKey, prayerLabel, isTest);
+      if (opened === false) return;
       const _isSubuhKey = ["subuh", "fajr"].includes(String(prayerKey || "").toLowerCase());
       currentFailoverQueue = buildAzanFailoverQueue(_isSubuhKey);
       currentFailoverIndex = 0;
@@ -15819,32 +15825,129 @@ initQuranProStudio();
       switchModalTab("doa");
     });
 
-    function checkAzanTrigger(now) {
-      if (!state.azan.enabled || !state.timings) return;
-      if (now.getSeconds() !== 0) return; // Semak tepat pada saat ke-00
+    // Pengawal tunggal masa azan mengikut jam & tarikh tempatan peranti (elak auto-buka palsu)
+    window.__rihlahAzanClockGuard = (function() {
+      const FIRED_STORAGE_KEY = "rihlah_azan_fired_v1";
+      const VALID_KEYS = ["subuh", "zohor", "asar", "maghrib", "isyak"];
 
-      const hhmmNow = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      const todayKey = getTodayISO();
+      function getLocalDateKey(d) {
+        const dt = d || new Date();
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      }
 
-      const fardhuList = [
-        { key: "subuh", label: "Subuh" },
-        { key: "zohor", label: "Zohor" },
-        { key: "asar", label: "Asar" },
-        { key: "maghrib", label: "Maghrib" },
-        { key: "isyak", label: "Isyak" }
-      ];
+      function getLocalHHMM(d) {
+        const dt = d || new Date();
+        return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+      }
 
-      for (const item of fardhuList) {
-        if (!state.azan.prayers[item.key]) continue;
-        if (state.timings[item.key] === hhmmNow) {
-          const triggerId = `${todayKey}_${item.key}`;
-          if (state.azan.lastTriggeredKey !== triggerId) {
-            state.azan.lastTriggeredKey = triggerId;
-            playAzanAudio(item.key, item.label, false);
-          }
-          break;
+      function normalizeTo24HHMM(rawVal) {
+        if (rawVal === null || rawVal === undefined) return "";
+        const s = String(rawVal).trim().toLowerCase();
+        if (!s || s === "--:--" || s.includes("--")) return "";
+        const m = s.match(/(\d{1,2}):(\d{2})/);
+        if (!m) return "";
+        let h = parseInt(m[1], 10);
+        const mins = parseInt(m[2], 10);
+        if (Number.isNaN(h) || Number.isNaN(mins) || mins < 0 || mins > 59) return "";
+        if (s.includes("pm") && h < 12) h += 12;
+        else if (s.includes("am") && h === 12) h = 0;
+        if (h < 0 || h > 23) return "";
+        return `${String(h).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+      }
+
+      function getActiveTimings() {
+        try {
+          if (typeof state !== "undefined" && state && state.timings) return state.timings;
+        } catch (e) {}
+        return window.__livePrayerTimings || null;
+      }
+
+      function getFiredMap() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(FIRED_STORAGE_KEY) || "{}");
+          return (parsed && typeof parsed === "object") ? parsed : {};
+        } catch (e) {
+          return {};
         }
       }
+
+      function hasFiredToday(prayerKey, d) {
+        const dateKey = getLocalDateKey(d);
+        const map = getFiredMap();
+        return map[prayerKey] === dateKey;
+      }
+
+      function markFiredToday(prayerKey, d) {
+        const dateKey = getLocalDateKey(d);
+        const map = getFiredMap();
+        map[prayerKey] = dateKey;
+        try { localStorage.setItem(FIRED_STORAGE_KEY, JSON.stringify(map)); } catch (e) {}
+      }
+
+      function getMatchedPrayerNow(d) {
+        const dt = d || new Date();
+        // Hanya benarkan pencetus automatik pada saat 00–05 dalam minit tepat waktu solat
+        if (dt.getSeconds() > 5) return null;
+        const timings = getActiveTimings();
+        if (!timings) return null;
+        const nowHHMM = getLocalHHMM(dt);
+        for (const key of VALID_KEYS) {
+          const targetHHMM = normalizeTo24HHMM(timings[key]);
+          if (targetHHMM && targetHHMM === nowHHMM) {
+            return { key, time: targetHHMM };
+          }
+        }
+        return null;
+      }
+
+      function isPrayerTimeNow(prayerKey, d) {
+        const k = String(prayerKey || "").toLowerCase();
+        if (!VALID_KEYS.includes(k)) return false;
+        const timings = getActiveTimings();
+        if (!timings) return false;
+        const dt = d || new Date();
+        const targetHHMM = normalizeTo24HHMM(timings[k]);
+        if (!targetHHMM) return false;
+        return targetHHMM === getLocalHHMM(dt);
+      }
+
+      return {
+        VALID_KEYS,
+        getLocalDateKey,
+        getLocalHHMM,
+        normalizeTo24HHMM,
+        getActiveTimings,
+        hasFiredToday,
+        markFiredToday,
+        getMatchedPrayerNow,
+        isPrayerTimeNow
+      };
+    })();
+
+    function checkAzanTrigger(now) {
+      if (!state.azan.enabled || !state.timings) return;
+      const guard = window.__rihlahAzanClockGuard;
+      if (!guard) return;
+
+      const dt = now || new Date();
+      const matched = guard.getMatchedPrayerNow(dt);
+      if (!matched) return;
+
+      const labelMap = {
+        subuh: "Subuh",
+        zohor: "Zohor",
+        asar: "Asar",
+        maghrib: "Maghrib",
+        isyak: "Isyak"
+      };
+      if (!state.azan.prayers[matched.key]) return;
+      if (guard.hasFiredToday(matched.key, dt)) return;
+
+      const triggerId = `${guard.getLocalDateKey(dt)}_${matched.key}`;
+      if (state.azan.lastTriggeredKey === triggerId) return;
+      state.azan.lastTriggeredKey = triggerId;
+      guard.markFiredToday(matched.key, dt);
+      playAzanAudio(matched.key, labelMap[matched.key] || matched.key, false);
     }
 
     // =========================================================================
@@ -26794,12 +26897,18 @@ initQuranProStudio();
 
         function triggerPrayerAlert(prayerName, mode, isTest = false) {
             const lower = String(prayerName || '').toLowerCase();
-            let pKey = 'asar';
-            if (lower.includes('subuh')) pKey = 'subuh';
+            let pKey = '';
+            if (lower.includes('subuh') || lower.includes('fajr')) pKey = 'subuh';
             else if (lower.includes('zohor') || lower.includes('zuhur')) pKey = 'zohor';
             else if (lower.includes('asar')) pKey = 'asar';
             else if (lower.includes('maghrib')) pKey = 'maghrib';
             else if (lower.includes('isyak')) pKey = 'isyak';
+            else if (isTest) pKey = 'asar';
+            else return;
+
+            if (!isTest && window.__rihlahAzanClockGuard && !window.__rihlahAzanClockGuard.isPrayerTimeNow(pKey, new Date())) {
+                return;
+            }
 
             // Buka skrin penuh notifikasi azan sinematik apabila mod azan dipilih atau dipanggil
             if (typeof window.rihlahTriggerFullAzan === 'function' && mode !== 'silent') {
@@ -26861,21 +26970,29 @@ initQuranProStudio();
             triggerPrayerAlert('Asar (Ujian)', sd === 'silent' ? 'azan' : sd, true);
         };
 
-        // Pantau kiraan detik solat setiap saat
+        // Pantau waktu solat sebenar mengikut jam & tarikh tempatan peranti (bukan teks placeholder DOM)
         setInterval(() => {
             const p = getAzanPrefs();
             if (!p.enabled) return;
-            const h = (document.getElementById('utama-mc-h')?.textContent || '').trim();
-            const m = (document.getElementById('utama-mc-m')?.textContent || '').trim();
-            const s = (document.getElementById('utama-mc-s')?.textContent || '').trim();
-            const lbl = (document.getElementById('utama-next-label')?.textContent || 'Solat').replace(/[^A-Za-z\s]/g, '').trim();
-            if (h === '00' && m === '00' && (s === '00' || s === '01')) {
-                const todayKey = new Date().toISOString().slice(0, 10) + '_' + lbl;
-                if (lastTriggeredPrayerKey !== todayKey) {
-                    lastTriggeredPrayerKey = todayKey;
-                    triggerPrayerAlert(lbl || 'Solat', p.soundMode);
-                }
-            }
+            const guard = window.__rihlahAzanClockGuard;
+            if (!guard) return;
+            const now = new Date();
+            const matched = guard.getMatchedPrayerNow(now);
+            if (!matched) return;
+            if (guard.hasFiredToday(matched.key, now)) return;
+
+            const labelMap = {
+                subuh: 'Subuh',
+                zohor: 'Zohor',
+                asar: 'Asar',
+                maghrib: 'Maghrib',
+                isyak: 'Isyak'
+            };
+            const todayKey = `${guard.getLocalDateKey(now)}_${matched.key}`;
+            if (lastTriggeredPrayerKey === todayKey) return;
+            lastTriggeredPrayerKey = todayKey;
+            guard.markFiredToday(matched.key, now);
+            triggerPrayerAlert(labelMap[matched.key] || matched.key, p.soundMode, false);
         }, 1000);
 
         // =============================================================
@@ -30870,10 +30987,22 @@ initQuranProStudio();
       ctx.fillText(t.label, x + bw / 2, y + 150);
     });
 
+    const _hItem = (window.getRihlahRotatingHadith && window.getRihlahRotatingHadith(true)) || {
+      bm: 'Amalan paling dicintai Allah ialah yang berterusan walaupun sedikit.',
+      src: 'HR Bukhari & Muslim'
+    };
     ctx.fillStyle = '#fef3c7';
-    ctx.font = 'italic 600 27px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('“Amalan paling dicintai Allah ialah yang berterusan', W / 2, 855);
-    ctx.fillText('walaupun sedikit.” (HR Bukhari & Muslim)', W / 2, 895);
+    ctx.font = 'italic 600 25px "Plus Jakarta Sans", system-ui, sans-serif';
+    const _words = ('“' + _hItem.bm + '” (' + _hItem.src + ')').split(' ');
+    let _lines = [], _cur = '';
+    for (const _w of _words) {
+      const _test = _cur ? _cur + ' ' + _w : _w;
+      if (ctx.measureText(_test).width > 860 && _cur) { _lines.push(_cur); _cur = _w; }
+      else { _cur = _test; }
+    }
+    if (_cur) _lines.push(_cur);
+    const _startY = _lines.length > 2 ? 828 : 852;
+    _lines.slice(0, 3).forEach((ln, idx) => ctx.fillText(ln, W / 2, _startY + idx * 36));
 
     ctx.fillStyle = 'rgba(167,243,208,0.75)';
     ctx.font = '600 22px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -31626,6 +31755,196 @@ initQuranProStudio();
 })();
 </script>
 <!-- === /v144: MENU SISI KIRI === -->
+
+
+<!-- === v144: SISTEM HADIS SAHIH BERGILIR-GILIR (12 HADIS PILIHAN) === -->
+<script id="v144-rotating-hadith-script">
+(function() {
+  const HADITH_LIST = [
+    {
+      theme: 'Istiqamah dalam beramal',
+      ar: 'أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ',
+      bm: 'Amalan yang paling dicintai Allah ialah amalan yang berterusan walaupun sedikit.',
+      src: 'HR Bukhari & Muslim'
+    },
+    {
+      theme: 'Keikhlasan & niat',
+      ar: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى',
+      bm: 'Sesungguhnya setiap amalan bergantung pada niat, dan setiap orang akan mendapat balasan sesuai dengan apa yang diniatkannya.',
+      src: 'HR Bukhari & Muslim'
+    },
+    {
+      theme: 'Keutamaan mempelajari Al-Quran',
+      ar: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ',
+      bm: 'Sebaik-baik kalian ialah orang yang mempelajari Al-Quran dan mengajarkannya.',
+      src: 'HR Bukhari'
+    },
+    {
+      theme: 'Dua kalimah ringan & berat timbangan',
+      ar: 'كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَٰنِ: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+      bm: 'Dua kalimah yang ringan di lisan, berat di timbangan, dan dicintai oleh Tuhan Yang Maha Pemurah: Subhanallahi wa bihamdihi, Subhanallahil-‘azim.',
+      src: 'HR Bukhari & Muslim'
+    },
+    {
+      theme: 'Senyuman adalah sedekah',
+      ar: 'تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ',
+      bm: 'Senyumanmu di hadapan saudaramu adalah sedekah.',
+      src: 'HR Tirmizi'
+    },
+    {
+      theme: 'Doa adalah inti ibadah',
+      ar: 'الدُّعَاءُ هُوَ الْعِبَادَةُ',
+      bm: 'Doa itu adalah ibadah.',
+      src: 'HR Abu Daud & Tirmizi'
+    },
+    {
+      theme: 'Memudahkan urusan orang lain',
+      ar: 'وَاللَّهُ فِي عَوْنِ الْعَبْدِ مَا كَانَ الْعَبْدُ فِي عَوْنِ أَخِيهِ',
+      bm: 'Allah sentiasa menolong seorang hamba selama hamba itu menolong saudaranya.',
+      src: 'HR Muslim'
+    },
+    {
+      theme: 'Keindahan budi pekerti',
+      ar: 'إِنَّ خِيَارَكُمْ أَحَاسِنُكُمْ أَخْلَاقًا',
+      bm: 'Sesungguhnya orang yang terbaik di antara kalian ialah yang paling baik akhlaknya.',
+      src: 'HR Bukhari & Muslim'
+    },
+    {
+      theme: 'Keberkatan ilmu',
+      ar: 'مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا، سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ',
+      bm: 'Sesiapa yang menempuh jalan untuk menuntut ilmu, Allah akan memudahkan baginya jalan ke syurga.',
+      src: 'HR Muslim'
+    },
+    {
+      theme: 'Kebersihan & kesucian',
+      ar: 'الطُّهُورُ شَطْرُ الْإِيمَانِ',
+      bm: 'Kesucian (kebersihan) itu adalah sebahagian daripada iman.',
+      src: 'HR Muslim'
+    },
+    {
+      theme: 'Berkata baik atau diam',
+      ar: 'مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ',
+      bm: 'Sesiapa yang beriman kepada Allah dan Hari Akhirat, hendaklah dia berkata yang baik atau diam.',
+      src: 'HR Bukhari & Muslim'
+    },
+    {
+      theme: 'Zikir menenangkan & menghidupkan hati',
+      ar: 'مَثَلُ الَّذِي يَذْكُرُ رَبَّهُ وَالَّذِي لَا يَذْكُرُ رَبَّهُ، مَثَلُ الْحَيِّ وَالْمَيِّتِ',
+      bm: 'Perumpamaan orang yang mengingati Tuhannya dengan orang yang tidak mengingati Tuhannya seperti orang yang hidup dengan orang yang mati.',
+      src: 'HR Bukhari'
+    }
+  ];
+
+  const daySeed = Math.floor(Date.now() / 86400000);
+  let activeHadithIdx = daySeed % HADITH_LIST.length;
+
+  window.getRihlahRotatingHadith = function(advanceForCard) {
+    if (advanceForCard) {
+      const h = HADITH_LIST[activeHadithIdx % HADITH_LIST.length];
+      activeHadithIdx = (activeHadithIdx + 1) % HADITH_LIST.length;
+      return h;
+    }
+    return HADITH_LIST[activeHadithIdx % HADITH_LIST.length];
+  };
+
+  function renderUtamaHadithCard() {
+    const h = HADITH_LIST[activeHadithIdx % HADITH_LIST.length];
+    const thEl = document.getElementById('utama-hadith-theme');
+    const arEl = document.getElementById('utama-hadith-ar');
+    const bmEl = document.getElementById('utama-hadith-bm');
+    const srcEl = document.getElementById('utama-hadith-src');
+    if (thEl) thEl.textContent = h.theme;
+    if (arEl) arEl.textContent = h.ar;
+    if (bmEl) bmEl.textContent = '“' + h.bm + '”';
+    if (srcEl) srcEl.textContent = h.src + ' · Hadis ' + ((activeHadithIdx % HADITH_LIST.length) + 1) + '/' + HADITH_LIST.length;
+  }
+
+  window.cycleUtamaHadith = function(delta) {
+    const step = typeof delta === 'number' ? delta : 1;
+    activeHadithIdx = (activeHadithIdx + step + HADITH_LIST.length) % HADITH_LIST.length;
+    renderUtamaHadithCard();
+    if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+  };
+
+  window.shareUtamaHadithCard = function() {
+    const h = HADITH_LIST[activeHadithIdx % HADITH_LIST.length];
+    if (typeof window.openShareCard === 'function') {
+      window.openShareCard({
+        badge: 'HADIS PILIHAN HARI INI',
+        title: h.theme,
+        ar: h.ar,
+        bm: '“' + h.bm + '”',
+        src: h.src + ' · Rihlah Iman'
+      });
+    }
+  };
+
+  window.favUtamaHadith = function(btn) {
+    const h = HADITH_LIST[activeHadithIdx % HADITH_LIST.length];
+    if (typeof window.addRihlahFav === 'function') {
+      const added = window.addRihlahFav({ title: 'Hadis: ' + h.theme, ar: h.ar, bm: '“' + h.bm + '”', src: h.src });
+      if (btn) {
+        btn.textContent = added ? '🌟' : '⭐';
+        setTimeout(() => { btn.textContent = '⭐'; }, 1100);
+      }
+    }
+  };
+
+  function injectUtamaHadithCard() {
+    if (document.getElementById('utama-hadith-card')) return;
+    const doaAr = document.getElementById('utama-doa-ar');
+    const doaCard = doaAr && doaAr.closest('section, div.rounded-3xl, div.rounded-2xl');
+    if (!doaCard || !doaCard.parentNode) return;
+
+    const card = document.createElement('div');
+    card.id = 'utama-hadith-card';
+    card.className = 'mt-4 rounded-3xl p-5 bg-white dark:bg-[#091c18] border border-emerald-500/20 shadow-sm space-y-3';
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>HADIS PILIHAN HARI INI
+        </span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="window.favUtamaHadith(this)" title="Simpan ke Kegemaran" class="w-8 h-8 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 text-amber-600 dark:text-amber-300 text-xs font-bold transition cursor-pointer">⭐</button>
+          <button type="button" onclick="window.shareUtamaHadithCard()" title="Kongsi Kad Hadis" class="px-2.5 h-8 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-500/25 transition cursor-pointer">📤 Kongsi</button>
+          <button type="button" onclick="window.cycleUtamaHadith(1)" title="Tukar Hadis" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/15 transition cursor-pointer">↻</button>
+        </div>
+      </div>
+      <p id="utama-hadith-theme" class="text-xs font-bold text-slate-500 dark:text-slate-400"></p>
+      <p id="utama-hadith-ar" dir="rtl" class="text-right text-2xl leading-[2.1] text-slate-900 dark:text-white" style="font-family:'RihlahHafsSmart','KFGQPC Uthmanic Script HAFS',serif;"></p>
+      <p id="utama-hadith-bm" class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed"></p>
+      <div class="pt-2.5 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2 text-[11px]">
+        <span id="utama-hadith-src" class="font-semibold text-emerald-700 dark:text-amber-300"></span>
+        <span class="text-slate-400 dark:text-slate-500">Leret atau tekan ↻ untuk hadis lain</span>
+      </div>
+    `;
+
+    doaCard.parentNode.insertBefore(card, doaCard.nextSibling);
+    renderUtamaHadithCard();
+
+    // Horizontal swipe support
+    let sx = 0, sy = 0, st = 0;
+    card.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+    }, { passive: true });
+    card.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Date.now() - st < 500 && Math.abs(dx) > 55 && Math.abs(dy) < 45) {
+        window.cycleUtamaHadith(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(injectUtamaHadithCard, 550));
+  } else {
+    setTimeout(injectUtamaHadithCard, 550);
+  }
+})();
+</script>
 
 </body>
 </html>

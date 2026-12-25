@@ -5,6 +5,15 @@
 //   JAKIM_ZONE_CODE     (pilihan, lalai: WLY01)
 //   CRON_SECRET         (pilihan, untuk keselamatan panggilan manual/cron-job.org)
 
+const DAILY_HADITHS = [
+  { bm: 'Amalan yang paling dicintai Allah ialah amalan yang berterusan walaupun sedikit.', src: 'HR Bukhari & Muslim' },
+  { bm: 'Sesungguhnya setiap amalan bergantung pada niat.', src: 'HR Bukhari & Muslim' },
+  { bm: 'Sebaik-baik kalian ialah yang mempelajari Al-Quran dan mengajarkannya.', src: 'HR Bukhari' },
+  { bm: 'Senyumanmu di hadapan saudaramu adalah sedekah.', src: 'HR Tirmizi' },
+  { bm: 'Allah sentiasa menolong seorang hamba selama hamba itu menolong saudaranya.', src: 'HR Muslim' },
+  { bm: 'Sesiapa yang beriman kepada Allah dan Hari Akhirat, hendaklah berkata baik atau diam.', src: 'HR Bukhari & Muslim' }
+];
+
 const DAILY_VERSES = [
   { ar: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ', bm: 'Ketahuilah, dengan mengingati Allah hati akan menjadi tenang.', ref: 'Ar-Ra’d 13:28' },
   { ar: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا', bm: 'Maka sesungguhnya bersama kesulitan itu ada kemudahan.', ref: 'Asy-Syarh 94:5' },
@@ -58,6 +67,7 @@ module.exports = async function handler(req, res) {
 
     const dayIdx = Math.floor(nowMY.getTime() / 86400000) % DAILY_VERSES.length;
     const v = DAILY_VERSES[dayIdx];
+    const hd = DAILY_HADITHS[Math.floor(nowMY.getTime() / 86400000) % DAILY_HADITHS.length];
 
     const text = [
       `🕌 <b>Rihlah Iman — Peringatan Harian</b>`,
@@ -76,6 +86,8 @@ module.exports = async function handler(req, res) {
       `📖 <b>Ayat Pilihan (${v.ref}):</b>`,
       `${v.ar}`,
       `<i>"${v.bm}"</i>`,
+      ``,
+      `🌟 <b>Hadis Hari Ini:</b> <i>"${hd.bm}"</i> (${hd.src})`,
       ``,
       `✨ Semoga hari ini dipenuhi keberkatan & ketenangan.`
     ].join('\n');
