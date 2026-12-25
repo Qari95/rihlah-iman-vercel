@@ -30487,9 +30487,9 @@ initQuranProStudio();
   // Inject quick '🔑 API AI' button inside Al-Quran header / settings drawer so users can find it effortlessly
   function injectAiKeyButton() {
     if (document.getElementById('btn-rihlah-ai-key-trigger')) return;
-    const target = document.getElementById('quran-doa-tab-btn')?.parentElement
-      || document.getElementById('theme-toggle')?.parentElement
-      || document.querySelector('header .flex');
+    const target = document.getElementById('themeToggleBtn')?.parentElement
+      || document.getElementById('quran-doa-tab-btn')?.parentElement
+      || document.querySelector('header.sticky .flex');
     if (!target) return;
     const btn = document.createElement('button');
     btn.id = 'btn-rihlah-ai-key-trigger';
@@ -30638,6 +30638,7 @@ initQuranProStudio();
   </div>
 </div>
 
+<script id="rihlah-version-marker">window.RIHLAH_APP_VERSION = "v146";</script>
 <script id="v143-enhancements-script">
 (function() {
   const SENIOR_KEY = 'rihlah_senior_mode_v1';
@@ -30987,9 +30988,9 @@ initQuranProStudio();
 
   // === 8. INJECT COMPACT '👁️ A+' & '⚡ Ekstra' BUTTONS INTO HEADER ===
   function injectHeaderTriggers() {
-    const target = document.getElementById('btn-rihlah-ai-key-trigger')?.parentElement
-      || document.getElementById('theme-toggle')?.parentElement
-      || document.querySelector('header .flex');
+    const target = document.getElementById('themeToggleBtn')?.parentElement
+      || document.getElementById('btn-rihlah-ai-key-trigger')?.parentElement
+      || document.querySelector('header.sticky .flex');
     if (!target) return;
 
     if (!document.getElementById('btn-v143-senior')) {
@@ -31000,7 +31001,8 @@ initQuranProStudio();
       sBtn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 text-[11px] font-extrabold transition cursor-pointer shrink-0';
       sBtn.textContent = 'A+';
       sBtn.onclick = () => window.toggleRihlahSeniorMode();
-      target.appendChild(sBtn);
+      const _tBtn = document.getElementById('themeToggleBtn');
+      if (_tBtn && _tBtn.parentElement === target) target.insertBefore(sBtn, _tBtn); else target.appendChild(sBtn);
     }
     if (!document.getElementById('btn-v143-hub')) {
       const hBtn = document.createElement('button');
@@ -31008,9 +31010,10 @@ initQuranProStudio();
       hBtn.type = 'button';
       hBtn.title = 'Hab Ekstra: Surah Offline, Kegemaran & Muhasabah PNG';
       hBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 border border-amber-400/35 text-[11px] font-extrabold transition cursor-pointer shrink-0';
-      hBtn.innerHTML = '<span>⚡</span><span class="hidden sm:inline">Ekstra</span>';
+      hBtn.innerHTML = '<span>⚡</span><span>Ekstra</span>';
       hBtn.onclick = () => window.openV143Hub('offline');
-      target.appendChild(hBtn);
+      const _tBtn2 = document.getElementById('themeToggleBtn');
+      if (_tBtn2 && _tBtn2.parentElement === target) target.insertBefore(hBtn, _tBtn2); else target.appendChild(hBtn);
     }
 
     // Add '⭐' save-to-favorites button next to Kongsi on Ayat Hari Ini & Doa Hari Ini
