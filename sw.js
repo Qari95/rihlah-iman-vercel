@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rihlah-iman-v144';
+const CACHE_NAME = 'rihlah-iman-v145';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -28,8 +28,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Never cache serverless API proxy calls
-  if (url.pathname.startsWith('/api/')) return;
+  // Never cache serverless API proxy calls or streamable audio files (preserves HTTP Range requests)
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/audio/')) return;
 
   // Same-origin files: Network-First for HTML & manifest/sw so updates arrive immediately
   if (url.origin === self.location.origin) {
