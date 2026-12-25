@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rihlah-iman-vercel-auto-v1';
+const CACHE_NAME = 'rihlah-iman-v145';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
