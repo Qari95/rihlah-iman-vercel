@@ -7177,7 +7177,7 @@ service cloud.firestore {
         // =========================================================
         function safeParseJSON(rawText) {
             if (!rawText || typeof rawText !== 'string') {
-                throw new Error('Data JSON kosong.');
+                throw new Error('Respons JSON daripada AI kosong.');
             }
             const fenceStart = new RegExp('^\\s*\\x60\\x60\\x60(?:json)?\\s*', 'i');
             const fenceEnd = new RegExp('\\s*\\x60\\x60\\x60\\s*$', 'i');
@@ -7185,7 +7185,17 @@ service cloud.firestore {
                 .replace(fenceStart, '')
                 .replace(fenceEnd, '')
                 .trim();
-            return JSON.parse(cleaned);
+            try {
+                return JSON.parse(cleaned);
+            } catch (firstErr) {
+                const startObj = cleaned.indexOf('{');
+                const endObj = cleaned.lastIndexOf('}');
+                if (startObj !== -1 && endObj > startObj) {
+                    const sliced = cleaned.slice(startObj, endObj + 1);
+                    return JSON.parse(sliced);
+                }
+                throw new Error('Format jawapan AI tidak lengkap. Sila cuba semula.');
+            }
         }
 
         function stripPrependedBismillah(text, surahId, ayahNum) {
@@ -7456,27 +7466,128 @@ service cloud.firestore {
         // =========================================================
         // PANGGILAN API GEMINI DENGAN EXPONENTIAL BACKOFF
         // =========================================================
-        async function callGeminiWithRetry(payload, maxRetries = 5) {
+        function extractGeminiErrorMessage(status, rawText) {
+            let msg = '';
+            try {
+                const parsed = JSON.parse(rawText || '{}');
+                if (typeof parsed?.error === 'string') msg = parsed.error;
+                else if (parsed?.error?.message) msg = parsed.error.message;
+                else if (parsed?.message) msg = parsed.message;
+            } catch (e) {
+                msg = (rawText || '').trim().slice(0, 180);
+            }
+            if (status === 401 || status === 403 || /API_KEY_INVALID|UNAUTHENTICATED|ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(msg)) {
+                return `Kunci API Gemini tidak sah atau belum aktif (${status}). Sila semak GEMINI_API_KEY di Vercel atau kemas kini kunci melalui ikon 🔑 API AI.`;
+            }
+            if (status === 429) {
+                return msg && /minit|sebentar/i.test(msg)
+                    ? msg
+                    : 'Had kuota API Gemini telah dicapai sementara (429). Sila tunggu sebentar dan cuba semula.';
+            }
+            if (status === 404) {
+                return 'Model AI yang diminta tidak tersedia buat masa ini (404). Sila cuba semula.';
+            }
+            if (status === 504) {
+                return 'Masa menunggu respons AI tamat (504). Sila cuba semula.';
+            }
+            if (msg) return msg;
+            return `Ralat pelayan API (${status}).`;
+        }
+
+        function buildQuranAiErrorHtml(titleText, err, retryOnclick, compact = false) {
+            const detail = escapeHtml((err && err.message) ? err.message : 'Sila semak sambungan internet atau tetapan API AI anda.');
+            const showKeyBtn = /kunci|API_KEY|GEMINI_API_KEY|401|403|kuota|429|belum ditetapkan/i.test(detail);
+            const keyBtnHtml = (showKeyBtn && typeof window.openRihlahAiKeyModal === 'function')
+                ? `<button type="button" onclick="window.openRihlahAiKeyModal()" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-800 dark:text-amber-300 text-xs font-bold transition">🔑 Semak API AI</button>`
+                : '';
+            if (compact) {
+                return `
+                    <div class="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 space-y-2.5">
+                        <p class="text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300">${escapeHtml(titleText)}</p>
+                        <p class="text-xs text-red-600/90 dark:text-red-200/80 leading-relaxed">${detail}</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="${retryOnclick}" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">Cuba Semula</button>
+                            ${keyBtnHtml}
+                        </div>
+                    </div>
+                `;
+            }
+            return `
+                <div class="p-6 sm:p-8 rounded-3xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-center space-y-3">
+                    <p class="text-sm sm:text-base font-bold text-red-700 dark:text-red-300">${escapeHtml(titleText)}</p>
+                    <p class="text-xs sm:text-sm text-red-600/90 dark:text-red-200/80 max-w-lg mx-auto leading-relaxed">${detail}</p>
+                    <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                        <button type="button" onclick="${retryOnclick}" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition">Cuba Semula</button>
+                        ${keyBtnHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function callGeminiWithRetry(payload, maxRetries = 2) {
             const apiKey = (typeof window.getRihlahGeminiApiKey === "function" ? window.getRihlahGeminiApiKey() : "") || "";
             const isHostedPublic = /^https?:$/i.test(location.protocol) && !/(?:gemini\.google\.com|googleusercontent\.com)$/i.test(location.hostname);
-            const apiUrl = (!apiKey && isHostedPublic)
-                ? '/api/gemini'
-                : `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const useProxy = !apiKey && isHostedPublic;
+            const fallbackModels = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
 
-            let delayMs = 1000;
-            for (let attempt = 0; attempt <= maxRetries; attempt++) {
-                try {
-                    const response = await fetch(apiUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
+            const targets = useProxy
+                ? [{ url: '/api/gemini', headers: { 'Content-Type': 'application/json' }, label: 'proxy' }]
+                : fallbackModels.map(m => ({
+                    url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+                    headers: apiKey
+                        ? { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }
+                        : { 'Content-Type': 'application/json' },
+                    label: m
+                }));
+
+            let lastErr = new Error('Gagal menghubungi API Gemini.');
+            for (const target of targets) {
+                let delayMs = 800;
+                for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                    let response;
+                    try {
+                        response = await fetch(target.url, {
+                            method: 'POST',
+                            headers: target.headers,
+                            body: JSON.stringify(payload)
+                        });
+                    } catch (netErr) {
+                        lastErr = new Error('Tiada sambungan internet atau pelayan tidak dapat dicapai. Sila cuba semula.');
+                        if (attempt < maxRetries) {
+                            await new Promise(resolve => setTimeout(resolve, delayMs));
+                            delayMs *= 2;
+                            continue;
+                        }
+                        break;
+                    }
 
                     if (response.ok) {
                         const result = await response.json();
-                        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                        const text = (result?.candidates?.[0]?.content?.parts || [])
+                            .map(p => p?.text || '')
+                            .join('')
+                            .trim();
                         if (text) return text;
-                        throw new Error('Respons model kosong.');
+                        const blockReason = result?.promptFeedback?.blockReason || result?.candidates?.[0]?.finishReason;
+                        if (blockReason && blockReason !== 'STOP') {
+                            throw new Error(`Respons AI terhenti (${blockReason}). Sila cuba semula.`);
+                        }
+                        lastErr = new Error('Respons model kosong. Sila cuba semula.');
+                        break;
+                    }
+
+                    const rawErr = await response.text().catch(() => '');
+                    const readableMsg = extractGeminiErrorMessage(response.status, rawErr);
+                    lastErr = new Error(readableMsg);
+
+                    // Ralat kunci / kebenaran / permintaan tidak sah / belum ditetapkan tidak perlu retry berulang
+                    if (response.status === 400 || response.status === 401 || response.status === 403 || (response.status === 500 && /GEMINI_API_KEY/i.test(readableMsg))) {
+                        throw lastErr;
+                    }
+
+                    // Untuk 404 pada model langsung, terus tukar ke model fallback
+                    if (response.status === 404 && !useProxy) {
+                        break;
                     }
 
                     if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
@@ -7484,18 +7595,10 @@ service cloud.firestore {
                         delayMs *= 2;
                         continue;
                     }
-
-                    throw new Error(`Ralat pelayan API (${response.status})`);
-                } catch (err) {
-                    if (attempt < maxRetries) {
-                        await new Promise(resolve => setTimeout(resolve, delayMs));
-                        delayMs *= 2;
-                        continue;
-                    }
-                    throw err;
+                    break;
                 }
             }
-            throw new Error('Gagal mendapatkan jawapan selepas beberapa cubaan.');
+            throw lastErr;
         }
 
         /**
@@ -8520,12 +8623,7 @@ Sediakan jawapan dalam format JSON berstruktur sepenuhnya dalam Bahasa Malaysia.
                     btn.className = 'ml-1 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-emerald-700 hover:bg-emerald-800 text-white';
                 }
             } catch (err) {
-                panel.innerHTML = `
-                    <div class="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 flex flex-wrap items-center justify-between gap-3">
-                        <p class="text-xs sm:text-sm text-red-700 dark:text-red-300">Maaf, gagal menjana tadabbur buat sementara waktu. Sila cuba lagi.</p>
-                        <button onclick="retryAyahTadabbur(${surahId}, ${ayahNum})" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">Cuba Semula</button>
-                    </div>
-                `;
+                panel.innerHTML = buildQuranAiErrorHtml('Maaf, gagal menjana tadabbur buat sementara waktu.', err, `retryAyahTadabbur(${surahId}, ${ayahNum})`, true);
             }
         }
 
@@ -8688,12 +8786,7 @@ Pastikan anda menyenaraikan secara terperinci semua kisah atau peristiwa utama y
                 }
             } catch (err) {
                 loadingEl.classList.add('hidden');
-                container.innerHTML = `
-                    <div class="p-8 rounded-3xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-center space-y-3">
-                        <p class="text-sm font-semibold text-red-700 dark:text-red-300">Maaf, gagal menyusun rumusan Surah ${rumi}. Sila cuba semula.</p>
-                        <button onclick="loadSurahRumusan(${surahId}, true)" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition">Cuba Semula</button>
-                    </div>
-                `;
+                container.innerHTML = buildQuranAiErrorHtml(`Maaf, gagal menyusun rumusan Surah ${rumi}.`, err, `loadSurahRumusan(${surahId}, true)`, false);
             }
         }
 
@@ -8866,7 +8959,7 @@ Pastikan anda menyenaraikan secara terperinci semua kisah atau peristiwa utama y
                     <div>${formatted}</div>
                 `;
             } catch (err) {
-                box.innerHTML = `<p class="text-red-600 dark:text-red-400">Maaf, gagal mendapatkan jawapan buat masa ini. Sila cuba lagi.</p>`;
+                box.innerHTML = buildQuranAiErrorHtml('Maaf, gagal mendapatkan jawapan buat masa ini.', err, 'askSurahQuestion()', true);
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Tanya Sekarang';
@@ -9017,12 +9110,7 @@ Pastikan setiap mesej besar dalam Surah ${rumi} diterjemahkan kepada permohonan 
                 }
             } catch (err) {
                 loadingEl.classList.add('hidden');
-                container.innerHTML = `
-                    <div class="p-8 rounded-3xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-center space-y-3">
-                        <p class="text-sm font-semibold text-red-700 dark:text-red-300">Gagal menjana doa terperinci bagi Surah ${rumi}. Sila cuba semula.</p>
-                        <button onclick="generateComprehensiveDoa(${surahId}, true)" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition">Cuba Semula</button>
-                    </div>
-                `;
+                container.innerHTML = buildQuranAiErrorHtml(`Gagal menjana doa terperinci bagi Surah ${rumi}.`, err, `generateComprehensiveDoa(${surahId}, true)`, false);
             }
         }
 
@@ -9140,7 +9228,7 @@ Pastikan setiap mesej besar dalam Surah ${rumi} diterjemahkan kepada permohonan 
                 `${doa.tajukDoa} (Surah ${meta[1]})\n\n` +
                 `${doa.pembukaanHamdalahSelawat}\n\n` +
                 `${segmenText}\n\n` +
-                `${doa.penutupDoa}\n\n— Dihimpun menerusi NurTadabbur`;
+                `${doa.penutupDoa}\n\n— Dihimpun menerusi Rihlah Iman`;
 
             copyToClipboardSafe(fullText);
         }
@@ -9329,12 +9417,7 @@ Hasilkan output JSON berstruktur sepenuhnya dalam Bahasa Malaysia.`;
                 }
             } catch (err) {
                 loadingEl.classList.add('hidden');
-                container.innerHTML = `
-                    <div class="p-8 rounded-3xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-center space-y-3">
-                        <p class="text-sm font-semibold text-red-700 dark:text-red-300">Maaf, gagal menjana gabungan doa menyeluruh 114 surah buat sementara waktu. Sila cuba lagi.</p>
-                        <button onclick="generateMaster114Doa(true)" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition">Cuba Semula</button>
-                    </div>
-                `;
+                container.innerHTML = buildQuranAiErrorHtml('Maaf, gagal menjana gabungan doa menyeluruh 114 surah buat sementara waktu.', err, 'generateMaster114Doa(true)', false);
             }
         }
 
@@ -9630,7 +9713,7 @@ Hasilkan output JSON berstruktur sepenuhnya dalam Bahasa Malaysia.`;
                 `${doa.tajukMunajat}\n\n` +
                 `${doa.pembukaanHamdalahSelawat}\n\n` +
                 `${babText}\n\n` +
-                `${doa.penutupDoa}\n\n— Munajat Menyeluruh 114 Surah Al-Quran | NurTadabbur`;
+                `${doa.penutupDoa}\n\n— Munajat Menyeluruh 114 Surah Al-Quran | Rihlah Iman`;
 
             copyToClipboardSafe(fullText);
         }
@@ -30556,7 +30639,7 @@ initQuranProStudio();
     const k = window.getRihlahGeminiApiKey();
     st.textContent = k
       ? '✅ Kunci API tersimpan (' + k.slice(0, 6) + '••••' + k.slice(-4) + ') — Tadabbur & Doa AI sedia digunakan.'
-      : 'ℹ️ Belum ada kunci tersimpan (jika dibuka di Canvas Gemini, ia berfungsi automatik tanpa kunci).';
+      : 'ℹ️ Tiada kunci tempatan tersimpan. Di Vercel, aplikasi guna GEMINI_API_KEY pelayan secara automatik (atau masukkan kunci sendiri di sini).';
   }
 
   window.openRihlahAiKeyModal = function() {
